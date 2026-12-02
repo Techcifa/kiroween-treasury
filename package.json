@@ -6,8 +6,11 @@
   "workspaces": ["skeleton", "apps/*"],
   "scripts": {
     "test": "npm test --workspace=skeleton",
-    "db:household": "npm run db --workspace=apps-household",
-    "db:projects": "npm run db --workspace=apps-projects"
+    "setup": "node scripts/setup.mjs",
+    "dev:household": "npm run dev --workspace=apps-household",
+    "dev:projects": "npm run dev --workspace=apps-projects",
+    "build:household": "npm run build --workspace=apps-household",
+    "build:projects": "npm run build --workspace=apps-projects"
   },
   "devDependencies": {
     "typescript": "^5.7.0"
