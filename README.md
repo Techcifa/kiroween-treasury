@@ -24,13 +24,17 @@ npm run dev:projects   # http://localhost:3200  (transparency page: /transparenc
 Each app seeds itself on first load (users, pots, opening funding, and sample requests —
 all created *through* the rules engine, never by SQL shortcuts).
 
+> **Weekend note:** food & school (household) and marketing (projects) pots are
+> weekday-only. If you demo on a Saturday or Sunday, requests against those pots show
+> the ghost — that's the `time-lock` rule working exactly as configured, not a bug.
+
 **Haunted House Fund** (login, password = username):
 `morticia` / `gomez` / `grandma` (parents, owners) · `wednesday` / `pugsley` (kids, members) · `lurch` (viewer)
 
 **Crypt Keeper**: `dracula` / `elvira` (treasurer + lead, owners) · `frankenstein` (member) · `creeper` (viewer) —
 and the public pages `/transparency` and `/donate` need no login.
 
-Run the skeleton test suite: `npm test` (51 tests, Vitest).
+Run the skeleton test suite: `npm test` (54 tests, Vitest).
 
 ## The skeleton
 
@@ -90,7 +94,7 @@ Both apps do exactly three things:
 ## Repo layout
 
 ```
-skeleton/            core template (domain, rules, services, auth, ui kit, 51 tests)
+skeleton/            core template (domain, rules, services, auth, ui kit, 54 tests)
 apps/household/      App 1 — Haunted House Fund
 apps/projects/       App 2 — Crypt Keeper
 .kiro/               specs (requirements/design/tasks), steering, hooks — committed

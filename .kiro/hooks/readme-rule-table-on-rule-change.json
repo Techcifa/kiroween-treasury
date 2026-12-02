@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "readme-rule-table-on-rule-change",
+      "description": "When a rules file changes, update the Rules Engine table in README.md",
+      "trigger": "PostFileSave",
+      "matcher": "skeleton/src/rules/.*\\.ts$",
+      "action": {
+        "type": "agent",
+        "prompt": "A file in skeleton/src/rules/ was just saved. Read skeleton/src/rules/types.ts and skeleton/src/rules/registry.ts to get the current set of rule kinds, then update the 'Rules Engine' table in README.md so it matches the code exactly (kind, what it enforces, config keys). Change nothing else in the README. If the table already matches, reply that no update was needed."
+      },
+      "timeout": 120
+    }
+  ]
+}

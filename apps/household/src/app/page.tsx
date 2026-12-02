@@ -34,7 +34,7 @@ export default async function Dashboard() {
         <div className="flex items-center gap-3">
           <span className="text-3xl" aria-hidden>🏚️</span>
           <div>
-            <h1 className="text-xl font-bold text-orange-400">Haunted House Fund</h1>
+            <h1 className="font-display text-2xl font-bold text-orange-400">Haunted House Fund</h1>
             <p className="text-xs text-slate-400">
               Welcome, {user.name} · <span className="text-purple-400">{user.role.toLowerCase()}</span>
             </p>
@@ -49,15 +49,19 @@ export default async function Dashboard() {
 
       {/* Pots */}
       <section>
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">Budget pots</h2>
+        <div className="mb-3 flex items-baseline justify-between">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">Budget pots</h2>
+          <p className="text-xs text-slate-500">what's left this month</p>
+        </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {potViews.map((pot) => (
             <PotCard
               key={pot.id}
               name={pot.name}
               balance={pot.balance}
-              spentMonthly={pot.spentMonthly}
-              monthlyLimit={pot.monthlyLimit}
+              spent={pot.spent}
+              limit={pot.limit}
+              granularity={pot.limitGranularity}
             />
           ))}
         </div>
@@ -102,9 +106,11 @@ export default async function Dashboard() {
                       {view.request.note ? ` · ${view.request.note}` : ""}
                     </p>
                     <p className="mt-0.5 text-xs text-slate-500">
-                      Requested by {view.requesterName} · {view.approvalsCount}/{view.requiredApprovals || 1} approval(s)
-                    </p>
-                  </div>
+                      Requested by {view.requesterName} ·{" "}
+                      {view.requiredApprovals === 0
+                        ? "no approval needed"
+                        : `${view.approvalsCount}/${view.requiredApprovals} approval(s)`}
+                    </p>                  </div>
                   {user.role === "OWNER" && (
                     <RequestActions
                       requestId={view.request.id}

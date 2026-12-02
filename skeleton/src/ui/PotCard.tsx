@@ -1,14 +1,16 @@
 import { Money } from "./Money";
-import { SpentBar } from "./SpentBar";
+import { SpentBar, type LimitGranularity } from "./SpentBar";
+import type { MinorUnits } from "../domain";
 
 export interface PotCardProps {
   name: string;
-  balance: number; // minor units
-  spentMonthly: number;
-  monthlyLimit: number | null;
+  balance: MinorUnits;
+  spent: MinorUnits;
+  limit: MinorUnits | null;
+  granularity?: LimitGranularity;
 }
 
-export function PotCard({ name, balance, spentMonthly, monthlyLimit }: PotCardProps) {
+export function PotCard({ name, balance, spent, limit, granularity }: PotCardProps) {
   return (
     <div className="rounded-xl border border-slate-700/60 bg-[#1a1a2e] p-4 shadow-lg shadow-black/30">
       <div className="flex items-baseline justify-between">
@@ -18,7 +20,7 @@ export function PotCard({ name, balance, spentMonthly, monthlyLimit }: PotCardPr
         </div>
       </div>
       <div className="mt-3">
-        <SpentBar spent={spentMonthly} limit={monthlyLimit} />
+        <SpentBar spent={spent} limit={limit} {...(granularity === undefined ? {} : { granularity })} />
       </div>
     </div>
   );

@@ -6,6 +6,7 @@ import type { Rule } from "../src/rules/types";
 const RULES: Rule[] = [
   { id: "food-cap", kind: "spending-cap", potIds: ["food"], maxAmount: 6000 },
   { id: "food-monthly", kind: "period-limit", potIds: ["food"], granularity: "monthly", limit: 15000 },
+  { id: "misc-all-time", kind: "period-limit", potIds: ["misc"], granularity: "all-time", limit: 100000 },
   { id: "food-cats", kind: "allowed-categories", potIds: ["food"], categories: ["groceries", "takeout"] },
   { id: "big-spend", kind: "approval-threshold", aboveAmount: 1500, minApprovals: 2 },
 ];
@@ -109,19 +110,56 @@ describe("approve / execute flow", () => {
     await treasury.approve(request.id, "u-owner");
     await expect(treasury.execute(request.id, "u-owner")).rejects.toThrow("approvals");
 
-    await treasury.approve(request.id, "u-parent2");
+    // Second approval flips the request to APPROVED.
+    const approved = await treasury.approve(request.id, "u-parent2");
+    expect(approved.status).toBe("APPROVED");
     const entry = await treasury.execute(request.id, "u-owner");
     expect(entry.direction).toBe("OUT");
     expect(entry.approvalId).toBe(request.id);
 
     const view = await treasury.potView("food");
     expect(view?.balance).toBe(48000);
-    expect(view?.spentMonthly).toBe(2000);
+    expect(view?.spent).toBe(2000);
 
     // Append-only: exactly one OUT entry for this request, execution is one-shot.
     const executed = (await repo.listEntries()).filter((e) => e.approvalId === request.id);
     expect(executed).toHaveLength(1);
     await expect(treasury.execute(request.id, "u-owner")).rejects.toThrow("already executed");
+  });
+
+  it("refuses to let a member or viewer execute", async () => {
+    const { treasury } = await fundedTreasury();
+    // Use food pot (funded) for this test.
+    const { request } = await treasury.requestPayment({
+      requestedById: "u-owner",
+      potId: "food",
+      amountMinor: 100,
+      category: "groceries",
+      payee: "SpookyMart",
+    });
+    // No threshold → auto-approved; a member should be blocked at execute.
+    await expect(treasury.execute(request.id, "u-kid")).rejects.toThrow("permission");
+    await expect(treasury.execute(request.id, "u-ghost")).rejects.toThrow("permission");
+    const entry = await treasury.execute(request.id, "u-parent2");
+    expect(entry.direction).toBe("OUT");
+  });
+
+  it("marks small spends APPROVED with no approvals required", async () => {
+    const { treasury } = await fundedTreasury();
+    // $1 grocery buy from food pot — no threshold rule applies.
+    const { request, evaluation } = await treasury.requestPayment({
+      requestedById: "u-owner",
+      potId: "food",
+      amountMinor: 100,
+      category: "groceries",
+      payee: "SpookyMart",
+    });
+    expect(evaluation.requiredApprovals).toBe(0);
+    expect(request.status).toBe("APPROVED");
+    const views = await treasury.requestViews();
+    const view = views.find((v) => v.request.id === request.id);
+    expect(view?.requiredApprovals).toBe(0);
+    expect(view?.readyToExecute).toBe(true);
   });
 
   it("prevents the requester from approving their own request", async () => {
@@ -146,7 +184,7 @@ describe("approve / execute flow", () => {
       payee: "SpookyMart",
     });
     await treasury.approve(request.id, "u-owner");
-    await expect(treasury.approve(request.id, "u-owner")).rejects.toThrow("already voted");
+    await expect(treasury.approve(request.id, "u-owner")).rejects.toThrow("already approved");
   });
 
   it("rejecting a request moves no money", async () => {
@@ -195,7 +233,7 @@ describe("approve / execute flow", () => {
     const blocked = (await treasury.requestViews()).find((v) => v.request.id === r3.id);
     expect(blocked?.evaluation.some((v) => v.kind === "period-limit")).toBe(true);
     const view = await treasury.potView("food");
-    expect(view?.spentMonthly).toBe(12000);
+    expect(view?.spent).toBe(12000);
     expect(view?.balance).toBe(38000);
   });
 
@@ -233,7 +271,7 @@ describe("approve / execute flow", () => {
     await expect(treasury.execute(r2.id, "u-owner")).rejects.toThrow("Blocked by rules");
     const view = await treasury.potView("misc");
     expect(view?.balance).toBe(500);
-    expect(view?.spentMonthly).toBe(6000);
+    expect(view?.spent).toBe(6000);
   });
 });
 
@@ -251,9 +289,17 @@ describe("dashboard views", () => {
     await treasury.approve(request.id, "u-parent2");
     await treasury.execute(request.id, "u-owner");
     const view = await treasury.potView("food");
-    expect(view?.monthlyLimit).toBe(15000);
-    expect(view?.spentMonthly).toBe(2000);
+    expect(view?.limit).toBe(15000);
+    expect(view?.limitGranularity).toBe("monthly");
+    expect(view?.spent).toBe(2000);
     expect(view?.balance).toBe(48000);
+  });
+
+  it("shows all-time limits for pots without a monthly one", async () => {
+    const { treasury } = await fundedTreasury();
+    const view = await treasury.potView("misc");
+    expect(view?.limit).toBe(100000);
+    expect(view?.limitGranularity).toBe("all-time");
   });
 
   it("audit trail lists entries newest first", async () => {

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { verifyPassword, createSession, serializeSession, SESSION_COOKIE } from "@treasury/skeleton/auth";
 import { treasury, repo } from "./db";
 import { currentUser } from "./session";
-import { CATEGORIES, PAYEES, POTS } from "./rules.config";
+import { PAYEES } from "./rules.config";
 
 export async function login(prevState: string | null, formData: FormData): Promise<string | null> {
   const name = String(formData.get("name") ?? "");
@@ -33,12 +33,12 @@ export async function requestPayout(prevState: string | null, formData: FormData
   const amountStr = String(formData.get("amount") ?? "");
   const payee = String(formData.get("payee") ?? "");
   const note = String(formData.get("note") ?? "");
-  const categoryRaw = String(formData.get("category") ?? "");
-  if (!potId || !amountStr || !payee) return "Missing required fields.";
+  const category = String(formData.get("category") ?? "").trim();
+  if (!potId || !amountStr || !payee || !category) return "Missing required fields.";
   const amount = Math.round(parseFloat(amountStr) * 100);
   if (!Number.isSafeInteger(amount) || amount <= 0) return "Invalid amount.";
-  const allowedCategories = CATEGORIES[potId] ?? [];
-  const category = allowedCategories.includes(categoryRaw) ? categoryRaw : (allowedCategories[0] ?? "misc");
+  // The category is passed through untouched: if it is not a valid budget
+  // line for the pot, the rules engine blocks the request and the UI shows why.
   const { request, evaluation } = await treasury.requestPayment({
     requestedById: user.uid,
     potId,

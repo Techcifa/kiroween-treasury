@@ -28,9 +28,12 @@ export interface PotView {
   name: string;
   order: number;
   balance: MinorUnits;
-  spentMonthly: MinorUnits;
-  /** Most restrictive monthly limit, if any period-limit rule applies. */
-  monthlyLimit: MinorUnits | null;
+  /** Spent within the period of the displayed limit (monthly when unlimited). */
+  spent: MinorUnits;
+  /** The pot's tightest applicable period limit, if any. */
+  limit: MinorUnits | null;
+  /** The granularity of the displayed limit (null when unlimited). */
+  limitGranularity: "daily" | "weekly" | "monthly" | "all-time" | null;
 }
 
 export interface RequestView {
@@ -44,15 +47,26 @@ export interface RequestView {
   readyToExecute: boolean;
 }
 
-function periodLimitFor(potId: string, rules: readonly Rule[], granularity: "monthly"): MinorUnits | null {
-  const limits = rules
-    .filter(
-      (r): r is Extract<Rule, { kind: "period-limit" }> =>
-        r.kind === "period-limit" && r.granularity === granularity,
-    )
-    .filter((r) => r.potIds === undefined || r.potIds.includes(potId))
-    .map((r) => r.limit);
-  return limits.length > 0 ? Math.min(...limits) : null;
+const GRANULARITY_PRIORITY: PeriodGranularity[] = ["daily", "weekly", "monthly", "all-time"];
+
+/** Finest applicable period limit for a pot, so caps of any granularity show. */
+function periodLimitFor(
+  potId: string,
+  rules: readonly Rule[],
+): { limit: MinorUnits; granularity: PeriodGranularity } | null {
+  for (const granularity of GRANULARITY_PRIORITY) {
+    const limits = rules
+      .filter(
+        (r): r is Extract<Rule, { kind: "period-limit" }> =>
+          r.kind === "period-limit" && r.granularity === granularity,
+      )
+      .filter((r) => r.potIds === undefined || r.potIds.includes(potId))
+      .map((r) => r.limit);
+    if (limits.length > 0) {
+      return { limit: Math.min(...limits), granularity };
+    }
+  }
+  return null;
 }
 
 /**
@@ -75,17 +89,19 @@ export class Treasury {
     const pots = await this.repo.listPots();
     return Promise.all(
       pots.map(async (pot): Promise<PotView> => {
-        const [balance, spentMonthly] = await Promise.all([
-          this.repo.potBalance(pot.id),
-          this.repo.spentInPeriod(pot.id, asOf, "monthly"),
-        ]);
+        const limit = periodLimitFor(pot.id, this.config.rules);
+        const displayGranularity: PeriodGranularity =
+          limit === null ? "monthly" : limit.granularity;
+        const spent = await this.repo.spentInPeriod(pot.id, asOf, displayGranularity);
+        const balance = await this.repo.potBalance(pot.id);
         return {
           id: pot.id,
           name: pot.name,
           order: pot.order,
           balance,
-          spentMonthly,
-          monthlyLimit: periodLimitFor(pot.id, this.config.rules, "monthly"),
+          spent,
+          limit: limit?.limit ?? null,
+          limitGranularity: limit?.granularity ?? null,
         };
       }),
     );
@@ -248,6 +264,10 @@ export class Treasury {
     if (evaluation.blocked) {
       await this.repo.updateRequestStatus(request.id, "BLOCKED");
       request.status = "BLOCKED";
+    } else if (evaluation.requiredApprovals === 0) {
+      // No approvals required: the request is immediately executable.
+      await this.repo.updateRequestStatus(request.id, "APPROVED");
+      request.status = "APPROVED";
     }
     return { request, evaluation };
   }
@@ -264,7 +284,7 @@ export class Treasury {
     return approver;
   }
 
-  /** Step 2a: approve. */
+  /** Step 2a: approve. Marks the request APPROVED once the bar is met. */
   async approve(requestId: string, approverId: string): Promise<RequestRecord> {
     const request = await this.getRequestForMutation(requestId);
     if (request.status === "BLOCKED") throw new Error("This request is blocked by the rules.");
@@ -275,9 +295,20 @@ export class Treasury {
     const existing = await this.repo.listApprovals(requestId);
     const hasReject = existing.some((a) => a.decision === "REJECT");
     if (hasReject) throw new Error("This request was already rejected.");
+    if (existing.some((a) => a.decision === "APPROVE" && a.approverId === approverId)) {
+      throw new Error("You already approved this request.");
+    }
     await this.repo.addApproval(requestId, approverId, "APPROVE");
-    const updated = (await this.repo.getRequest(requestId))!;
-    return updated;
+
+    // Update status: APPROVED as soon as the approval bar is met.
+    const evaluation = await this.repo.getEvaluation(requestId);
+    const required = evaluation?.requiredApprovals ?? 0;
+    const approves = (await this.repo.listApprovals(requestId)).filter((a) => a.decision === "APPROVE");
+    const distinct = new Set(approves.map((a) => a.approverId)).size;
+    if (request.status === "PENDING" && distinct >= required) {
+      await this.repo.updateRequestStatus(requestId, "APPROVED");
+    }
+    return (await this.repo.getRequest(requestId))!;
   }
 
   /** Step 2b: reject. Rejecting never moves money. */
@@ -299,7 +330,12 @@ export class Treasury {
    */
   async execute(requestId: string, actorId: string): Promise<LedgerEntryRecord> {
     const request = await this.getRequestForMutation(requestId);
-    await this.requireUser(actorId);
+    const actor = await this.requireUser(actorId);
+    // Executing moves money: only configured approver roles may do it.
+    const approverRoles = this.config.approverRoles ?? ["OWNER"];
+    if (!approverRoles.some((r) => roleAtLeast(actor.role, r))) {
+      throw new Error("You do not have permission to execute payments.");
+    }
     if (request.status === "EXECUTED") throw new Error("Request already executed.");
     if (request.status === "REJECTED") throw new Error("Request was rejected.");
     if (request.status === "BLOCKED") throw new Error("Request is blocked by the rules.");

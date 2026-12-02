@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "skeleton-tests-on-save",
+      "description": "Run the skeleton test suite whenever skeleton source changes",
+      "trigger": "PostFileSave",
+      "matcher": "skeleton/src/.*\\.(ts|tsx)$",
+      "action": {
+        "type": "command",
+        "command": "npm test --workspace=skeleton -- --run 2>&1 | tail -20"
+      },
+      "timeout": 120
+    }
+  ]
+}

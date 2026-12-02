@@ -16,7 +16,7 @@ for (const app of ["household", "projects"]) {
   }
   mkdirSync(`${dir}/db`, { recursive: true });
   execSync(
-    `npx prisma db push --schema ../../skeleton/prisma/schema.prisma --skip-generate`,
+    `npx prisma db push --schema ../../skeleton/prisma/schema.prisma`,
     { cwd: dir, stdio: "inherit" },
   );
   console.log(`✔ ${app}: database ready`);

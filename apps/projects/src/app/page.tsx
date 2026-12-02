@@ -37,7 +37,7 @@ export default async function Dashboard() {
         <div className="flex items-center gap-3">
           <span className="text-3xl" aria-hidden>⚰️</span>
           <div>
-            <h1 className="text-xl font-bold text-purple-400">Crypt Keeper</h1>
+            <h1 className="font-display text-2xl font-bold text-purple-400">Crypt Keeper</h1>
             <p className="text-xs text-slate-400">
               Welcome, {user.name} · <span className="text-orange-400">{user.role.toLowerCase()}</span>
             </p>
@@ -59,15 +59,15 @@ export default async function Dashboard() {
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-xl border border-slate-700/60 bg-[#1a1a2e] p-4">
           <p className="text-xs text-slate-400">Total raised</p>
-          <p className="mt-1 text-lg font-bold text-emerald-400">{formatMoney(totalRaised)}</p>
+          <p className="num mt-1 text-lg font-bold text-emerald-400">{formatMoney(totalRaised)}</p>
         </div>
         <div className="rounded-xl border border-slate-700/60 bg-[#1a1a2e] p-4">
           <p className="text-xs text-slate-400">Total spent</p>
-          <p className="mt-1 text-lg font-bold text-orange-400">{formatMoney(totalSpent)}</p>
+          <p className="num mt-1 text-lg font-bold text-orange-400">{formatMoney(totalSpent)}</p>
         </div>
         <div className="rounded-xl border border-slate-700/60 bg-[#1a1a2e] p-4">
           <p className="text-xs text-slate-400">Remaining</p>
-          <p className="mt-1 text-lg font-bold text-slate-200">{formatMoney(totalRaised - totalSpent)}</p>
+          <p className="num mt-1 text-lg font-bold text-slate-200">{formatMoney(totalRaised - totalSpent)}</p>
         </div>
         <div className="rounded-xl border border-slate-700/60 bg-[#1a1a2e] p-4">
           <p className="text-xs text-slate-400">Budget lines</p>
@@ -80,7 +80,14 @@ export default async function Dashboard() {
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">Budget lines</h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {potViews.map((pot) => (
-            <PotCard key={pot.id} name={pot.name} balance={pot.balance} spentMonthly={pot.spentMonthly} monthlyLimit={pot.monthlyLimit} />
+            <PotCard
+              key={pot.id}
+              name={pot.name}
+              balance={pot.balance}
+              spent={pot.spent}
+              limit={pot.limit}
+              granularity={pot.limitGranularity}
+            />
           ))}
         </div>
       </section>
@@ -118,7 +125,10 @@ export default async function Dashboard() {
                       {view.request.category} · {view.request.payee}{view.request.note ? ` · ${view.request.note}` : ""}
                     </p>
                     <p className="mt-0.5 text-xs text-slate-500">
-                      {view.requesterName} · {view.approvalsCount}/{view.requiredApprovals || 1} approval(s)
+                      {view.requesterName} ·{" "}
+                      {view.requiredApprovals === 0
+                        ? "no approval needed"
+                        : `${view.approvalsCount}/${view.requiredApprovals} approval(s)`}
                     </p>
                   </div>
                   {user.role === "OWNER" && (
