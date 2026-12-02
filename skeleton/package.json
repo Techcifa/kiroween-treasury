@@ -1,0 +1,30 @@
+{
+  "name": "@treasury/skeleton",
+  "version": "1.0.0",
+  "license": "MIT",
+  "type": "module",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./domain": "./src/domain/index.ts",
+    "./rules": "./src/rules/index.ts",
+    "./services": "./src/services/index.ts",
+    "./auth": "./src/auth/index.ts",
+    "./ui": "./src/ui/index.tsx"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "prisma": "^6.19.3",
+    "react": "^19.0.0",
+    "typescript": "^5.7.3",
+    "vitest": "^3.2.4"
+  }
+}

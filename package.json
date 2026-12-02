@@ -1,0 +1,15 @@
+{
+  "name": "kiroween-treasury",
+  "private": true,
+  "version": "1.0.0",
+  "license": "MIT",
+  "workspaces": ["skeleton", "apps/*"],
+  "scripts": {
+    "test": "npm test --workspace=skeleton",
+    "db:household": "npm run db --workspace=apps-household",
+    "db:projects": "npm run db --workspace=apps-projects"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0"
+  }
+}

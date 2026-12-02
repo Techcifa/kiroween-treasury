@@ -1,0 +1,80 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// SQLite has no enums; role/direction/status are validated in the service layer.
+// Role: OWNER | MEMBER | VIEWER
+model User {
+  id            String   @id @default(cuid())
+  name          String   @unique
+  passwordHash  String
+  role          String   @default("VIEWER")
+  createdAt     DateTime @default(now())
+  approvals     Approval[]
+  entries       LedgerEntry[]
+  requests      ApprovalRequest[] @relation("Requester")
+}
+
+model Pot {
+  id       String   @id @default(cuid())
+  name     String
+  order    Int      @default(0)
+  entries  LedgerEntry[]
+  requests ApprovalRequest[]
+}
+
+// direction: IN | OUT
+model LedgerEntry {
+  id          String    @id @default(cuid())
+  potId       String
+  pot         Pot       @relation(fields: [potId], references: [id])
+  direction   String
+  amountMinor Int
+  category    String
+  payee       String
+  note        String    @default("")
+  actorId     String?
+  actor       User?     @relation(fields: [actorId], references: [id])
+  approvalId  String?
+  createdAt   DateTime  @default(now())
+
+  @@index([potId, createdAt])
+}
+
+// status: PENDING | APPROVED | REJECTED | EXECUTED | BLOCKED
+model ApprovalRequest {
+  id              String   @id @default(cuid())
+  potId           String
+  pot             Pot      @relation(fields: [potId], references: [id])
+  amountMinor     Int
+  category        String
+  payee           String
+  note            String   @default("")
+  requestedById   String
+  requester       User     @relation("Requester", fields: [requestedById], references: [id])
+  status          String   @default("PENDING")
+  createdAt       DateTime @default(now())
+  executedEntryId String?
+  evaluationJson  String? // JSON-encoded violations + requiredApprovals at request time
+  approvals       Approval[]
+
+  @@index([status, createdAt])
+}
+
+// decision: APPROVE | REJECT
+model Approval {
+  id         String          @id @default(cuid())
+  requestId  String
+  request    ApprovalRequest @relation(fields: [requestId], references: [id])
+  approverId String
+  approver   User            @relation(fields: [approverId], references: [id])
+  decision   String
+  createdAt  DateTime        @default(now())
+
+  @@unique([requestId, approverId])
+}
